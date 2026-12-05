@@ -1,285 +1,117 @@
 ---
 name: report-writer
 description: >
-  Produce polished, publication-ready LaTeX reports (and compiled PDFs) from
-  messy inputs: raw data (CSV/TSV/JSON), figures/images, code snippets, and
-  freeform notes. Use this skill whenever a user needs a structured technical
-  or business report drafted, reformatted into LaTeX, or compiled to PDF —
-  including figure placement, captions, tables, reproducible code blocks, and
-  an executive summary. Be proactive about clarifying ambiguous inputs.
-compatibility:
-  - pdflatex
-  - latexmk
-  - python3
-  - pandoc
-  - xelatex
-bundled_resources:
-  - templates/
-  - scripts/
-  - cpgekit/
+  Write a complete LaTeX report and compile it to PDF in a self-contained report/ directory
+  (report.tex, chapters/, figures/, logos/), with a first page carrying the institution logos,
+  title, authors, supervisors/tutors and year. Use when the user asks for a project, internship,
+  thesis, lab, technical or business report, wants notes/data/code/figures turned into a report
+  or PDF, or wants LaTeX report styling (cpgekit palettes). Works with pdflatex, xelatex,
+  lualatex or tectonic on Linux, macOS, Windows, and Overleaf.
 ---
 
 # report-writer
 
-This skill converts messy research notes, ad-hoc analysis, images, and code
-into a well-structured LaTeX report and a compiled PDF. Prioritize clarity,
-logical sectioning, reproducibility (where code/data exist), and professional
-typesetting (captions, labels, references). When invoked, ask clarifying
-questions only if the user's intent or required inputs are ambiguous.
+Goal: finish with a `report/` directory that compiles anywhere and a checked `report/report.pdf`.
 
-## When to trigger
+## Rule 0 — the user decides
+The user's instructions override everything in this skill: structure, chapter list, language,
+class, template, fonts, colors, cover layout, folder name, engine, whether to compile. When they
+conflict with a default here, follow the user without arguing; mention a real risk once (e.g. "SVG
+logos need converting") and move on. If the user supplies their own template or class (school
+template, `.cls`, Overleaf project), use it and keep only the parts of this skill they did not
+override (folder layout, build/check loop). Defaults below apply only to what the user left open.
 
-- Trigger when the user mentions any of: "write a report", "generate PDF",
-	"produce LaTeX", "compile report", "turn my notes into a report",
-	"publishable report", or when they provide a folder of mixed files
-	(images/data/code/notes) and ask for a single cohesive document.
-- Trigger for tasks that require assembling figures, tables, code listings,
-	or a narrative (executive summary, methods, results, recommendations).
+## 0. Paths
+`SKILL_DIR` = this file's directory. Run scripts with `python3` (Linux/macOS) or `py -3`/`python`
+(Windows). Read `references/environments.md` only when something about the environment is unclear
+or fails; read `references/cpgereport.md` when styling beyond the template is needed.
 
-## Expected input formats
+## 1. Intake — one message, only what is still unknown
+Gather from the conversation and files first; then ask, in a single batched message:
+1. Title (+ subtitle), report type (final-year project, internship, lab, thesis…).
+2. Authors; supervisors/tutors; jury (optional).
+3. Institution, department, program, academic year or date.
+4. Logos: files and left→right order (institution, partner company, lab…).
+5. Language (`english`, `french`, …) and outline: chapter titles in order (or "propose one").
+6. Style: palette, cover `classic`/`modern`, font, brand colors — or "default".
+7. Where/how it is compiled if not obvious: local TeX, no TeX, Overleaf.
+If the user does not answer something, use defaults (palette `default`, cover `classic`, English
+unless the user writes in another language, outline derived from the material) and say so.
+Never invent names, affiliations or results; leave visible `TODO` text instead and list it at the end.
 
-- Plain text notes (Markdown, txt)
-- Data tables: CSV, TSV, JSON
-- Images: PNG, JPG, SVG, PDF figures
-- Code: .py, .R, .ipynb (notebooks should be exported to script or HTML first)
-- Optional: bibliography file (BibTeX .bib)
+## 2. Scaffold
+```
+python3 SKILL_DIR/scripts/init_report.py --dir report --palette <name> --lang <babel-lang> --logos <files...>
+```
+Creates (never overwrites without `--force`):
+```
+report/
+├── report.tex            main file: options + \reportsetup metadata + \input list
+├── chapters/             00-acknowledgements, 00-abstract, 01-introduction, …, 99-conclusion
+├── logos/                every logo shown on the cover
+├── figures/              plots, screenshots, diagrams
+├── cpgereport.sty  cpgecolor.sty  <palette>colors.tex   (copied from cpgekit)
+└── references.bib        only if there are citations
+```
+If it reports `CPGEKIT_MISSING`, follow its message (git clone of cpgekit); if impossible, write a
+plain `report` class preamble and still produce the same folder. `--style-only` copies only the
+style files (user brings their own .tex).
 
-If files are missing, request them or accept pasted content inline.
+## 3. Cover page and logos
+- Put logo files in `report/logos/`, list them in `logos = {logos/a.png, logos/b.png}` in the
+  user's order. PDF/PNG/JPG work everywhere; convert SVG/WEBP first (commands in
+  references/environments.md). Use the original files; do not redraw or fake logos.
+- Fill every `\reportsetup` key the user gave; delete the rest. Labels follow the language and can
+  be overridden (`supervisorslabel = {Tutors}`).
+- `\makecover` lays out: logos row → institution/department/program → type → title/subtitle →
+  authors (left) and supervisors (right) → jury → year. Want another layout? Write it in a
+  `titlepage` environment; see references/cpgereport.md.
 
-## Output
+## 4. Content
+- Default skeleton (when the user gave no structure): acknowledgements (only if wanted), abstract
+  with keywords, TOC, lists of figures/tables (only if any), Introduction (context, problem,
+  objectives, outline), one chapter per user topic, results/discussion, conclusion & future work,
+  appendices, references.
+- One file per chapter in `chapters/`, `\input` in report.tex in the approved order; `\label` every
+  chapter, figure, table, equation and reference them with `\ref`.
+- Figures: `figures/`, `[H]` or `[htbp]`, caption + one sentence in the text saying what it shows.
+  Generated plots: say which script made them.
+- Tables: booktabs, units in headers; large tables → appendix (`longtable`) + summary in the text.
+  From CSV/JSON: compute the numbers with a script, never by guessing.
+- Code: `lstlisting` with `language=` and a caption; long code → appendix.
+- `keybox` for key results; `\cite` only with a real `references.bib` (uncomment the two lines).
+- Escape `_ % & # $` in prose. Write in the report's language, including captions.
 
-### Output format
+## 5. Build and self-check loop
+```
+python3 SKILL_DIR/scripts/build_report.py report --preview 1,<pages with figures/tables>
+```
+It prechecks (missing images/logos, unused logos, leftover template placeholders), picks the
+engine (`--engine` > `% !TEX program =` line in report.tex > auto) and falls back to any installed
+engine, uses latexmk when available, runs bibtex/biber, parses the log and renders PNG previews to
+`report/.preview/`. Output is JSON: act on `status`.
+- `SUCCESS` / `SUCCESS_WITH_WARNINGS`: open the preview PNGs (cover always). Check: all logos
+  visible and in order, names spelled right, no text past margins, figures readable, no `??`.
+  Fix warnings that affect the reader (undefined refs, overfull lines, placeholders).
+- `CHECK_FAILED` / `COMPILE_FAILED`: fix the listed `errors` (file:line given) and rebuild.
+- `missing_packages`: give the user the `hint` command, or avoid the package; do not install
+  system software without the user's consent.
+- `NO_ENGINE`: show the `hint`; offer tectonic or `--check-only --zip` for Overleaf. The report/
+  folder is still the deliverable.
+Stop after 3–4 rounds on the same error and report it with the log excerpt.
+Use `--clean` at the end to remove auxiliary files.
 
-- Primary outputs (always): `report.tex` (LaTeX source) and `report.pdf` (compiled)
-- Also provide: a `build.sh` or `Makefile` showing how the PDF was produced,
-	and a `README.md` with notes on inputs and reproducibility steps.
+## 6. Deliver
+Reply briefly: path to `report/report.pdf` (or why it is not compiled), page count, engine used,
+the rebuild command for the user's OS, palette/cover chosen, and every `TODO` or assumption.
 
-### Output examples
-
-Before drafting a report, inspect the reference outputs for syntax and formatting standards:
-- **Report format 1:** `output_examples/example_1/example_1.tex`
-- **Report format 2:** `output_examples/example_2/example_2.tex`
-
-Use these example `.tex` files as ground truth for preamble setup, `babel` (French) configuration, and custom colors.
-
-### Output File Management
-
-- **Target Path:** Save generated `.tex` files directly into the user's working directory or a project-level folder specified by the user (e.g., `./reports/` or `./build/`).
-- **Do Not Write to Skill Folder:** Never save generated user reports inside `skills/report-writer/`.
-- **Compilation Execution:** Run the build script targeting the user's chosen folder:
-  `python skills/report-writer/scripts/build_pdf.py ./reports/summary.tex --outdir ./reports/`
-
-## Report structure
-
-Always ask the user for the chapters they want their report to be composed of. Expect an answer like: chapter 1 : title of chapter1, chapter 2, title of chapter 2 ...
-
-If the user doesn't want to give the titles of the chapters of their report, create chapters based on the title and the purpose of the project about which the report is about and the documents provided.
-
-Always produce LaTeX that follows this template unless the user requests a
-different structure:
-
-- Title page: logos for affiliations in the above(optional), title of the project, authors, tutors, date, and a background picture (check path_to_the_example)     <!-- I need to add this later from the pfa report -->
-- Abstract / Executive Summary (concise) 1 paragraph
-- Table of Contents (auto-generated by LaTeX)
-- Introduction (motivation, scope)
-- Chapter 1 (with its subchapters)
-- Chapter 2 (with its subchapters)
-- Chapter .... (with its subchapters)
-- Results (figures and tables with captions and labels)
-- Discussion (interpretation and limitations)
-- Recommendations / Conclusions
-- Appendix (extended tables, full code listings, raw outputs)
-- References (BibTeX if provided, otherwise numbered list)
-
-Section-level guidance:
-- For every figure: include a caption and a one-line interpretation in the
-	main text (what this figure shows and why it matters).
-- For every table: provide a descriptive caption and units. If the table is
-	large, put it in the appendix and include a summary in the Results.
-- For code blocks: format as a verbatim or minted listing; mention the
-	language and required runtime (e.g., Python 3.10). When a script generated a
-	figure, annotate the figure caption with the script name.
-
-## Style and colors
-
-Use the bundled `cpgekit` when the user wants exam-sheet, classroom, or polished French academic styling rather than a generic business template. The cpgekit package is designed for CPGE-style documents and is already included in this workspace under `skills/report-writer/cpgekit/`.
-
-### Preferred workflow
-
-- Start with the class `cpgedev` for CPGE-oriented LaTeX documents.
-- Put all layout/theme commands in the preamble, immediately after `\documentclass`.
-- Use `\cpgegeometry` to choose a page format and margins.
-- Use `\cpgetheme` to select a visual theme and optional palette.
-
-### Common geometry presets
-
-`cpgekit` exposes layout presets through `\cpgegeometry`:
-
-- `print` : A4 portrait
-- `2print` : A4 portrait, 2 columns
-- `lsprint` : A4 landscape, 2 columns
-- `tablet` : tablet-oriented layout
-- `phone` : mobile layout for phones
-- `altphone` : alternate mobile layout
-
-Example:
-
+## Styling quick reference (full list: references/cpgereport.md)
 ```latex
-\documentclass[]{cpgedev}
-\cpgegeometry[hmargin=1cm]{tablet}
+\usepackage[palette=nord, lang=french, font=palatino, cover=modern]{cpgereport}
+\reportsetup{primary=1F4E79, secondary=C55A11}   % brand colors beat the palette
 ```
-
-The optional argument is used for extra geometry adjustments such as `hmargin=1cm`, while the mandatory argument selects the preset layout.
-
-### Theme and palette usage
-
-Pick a theme with `\cpgetheme` and optionally choose a palette:
-
-```latex
-\cpgetheme{curve}
-\cpgetheme[palette=cosmic,dark]{curve}
-```
-
-Available palettes include:
-
-- `nord`
-- `gruv`
-- `material`
-- `forest`
-- `cosmic`
-
-The `dark` option toggles dark mode when the selected layout supports it. Dark mode is mainly useful for screen-oriented formats such as `tablet` or `phone`; it is ignored for print-oriented geometries.
-
-### Recommended usage patterns
-
-- For screen-focused documents: use `tablet` or `phone` and a light/dark palette.
-- For print-ready documents: prefer `print` or `2print` and keep the palette subtle.
-- For intermediate drafts: use `draft` mode and a lighter theme to speed compilation.
-- For “polished” academic documents: start from `curve` and adjust the palette to fit the audience.
-
-### Example from the bundled project
-
-The repo already contains a working example in `skills/report-writer/cpgekit/misc/test.tex`:
-
-```latex
-\documentclass[]{cpgedev}
-\cpgegeometry[hmargin=1cm]{tablet}
-\cpgetheme[palette=cosmic,dark]{curve}
-```
-
-This is the preferred pattern for using cpgekit in this project: set the geometry, select the theme, then define the document metadata and content.
-
-### References in this repo
-
-- `skills/report-writer/cpgekit/README.md`
-- `skills/report-writer/cpgekit/docs/Manuel.md`
-- `skills/report-writer/cpgekit/misc/test.tex`
-
-When asked to create a report with more elaborate styling and color palette, prefer the cpgekit styling workflow above instead of raw generic LaTeX styling.
-
-## Behavior and heuristics
-
-- Ask at most 2 clarifying questions if essential metadata are missing
-	(title/author or which files to include). Otherwise, assume defaults and
-	produce a draft the user can revise.
-- When given raw data, run lightweight summarization: compute basic
-	descriptive stats and include a small summary table or bullet list in
-	Methods/Results.
-- When multiple images are provided, group logically (e.g., by experiment or
-	date) and arrange as subfigures where appropriate.
-- Prefer reproducibility: include the exact command used to compile the PDF
-	and any scripts used to generate figures or tables in `scripts/`.
-
-## Safety and privacy
-
-- Do not include confidential identifiers unless the user explicitly
-	instructs to keep them (ask before including PII). Warn if outputs may
-	expose sensitive data in shared PDFs.
-
-## Bundled files and conventions
-
-- `templates/latex-base.tex`: base LaTeX template with placeholders
-- `templates/report-class.sty`: lightweight style adjustments (fonts, spacing)
-- `scripts/generate_table.py`: helper to convert CSV/JSON -> LaTeX table
-- `scripts/compile.sh`: `latexmk -pdf report.tex` or `pdflatex` fallback
-
-Provide these as recommendations; create minimal helper scripts only when
-requested or when running the tests.
-
-## Test prompts (save to `evals/evals.json`)
-
-Create 2–3 realistic test cases that reflect common user needs. Example test
-prompts (use these as the `evals` entries):
-
-1. "I have a folder with `sales.csv`, `figure1.png`, and `notes.md`. Make me
-	 a 2–3 page report with an executive summary, a table of key metrics from
-	 `sales.csv`, and the figure inserted with a caption explaining the trend."
-
-2. "Turn these research notes and analysis scripts into a reproducible
-	 LaTeX report. Include code listings for `analysis.py` and put full
-	 datasets in the appendix. Compile to PDF and give me the build command."
-
-3. "Create a short (1–2 page) policy brief from these bullet notes. Add a
-	 title page and a one-paragraph executive summary, with two supporting
-	 charts I uploaded. Make the PDF ready for printing." 
-
-Ask the user to approve or adjust these test prompts before running automated
-or manual tests.
-
-## How to run (recommended workflow)
-
-1. Gather inputs into a directory: `inputs/` (notes, data, images, code).
-2. Run helper script (optional):
-
-```bash
-python3 scripts/prepare_inputs.py inputs/ workspace/
-# produces workspace/report.tex, workspace/scripts/, workspace/assets/
-```
-
-3. Compile (from workspace):
-
-```bash
-./scripts/compile.sh workspace/report.tex
-```
-
-4. Inspect `workspace/report.pdf`. If changes are needed, iterate with the
-	 user (edit sections, captions, or reorder figures) and recompile.
-
-## Grading and assertions (for automated evals)
-
-When drafting assertions, prefer objective checks:
-- `report.pdf` exists and is non-empty
-- All images referenced in `report.tex` exist in `assets/`
-- The PDF contains the title string provided in the prompt
-- Tables contain at least N rows when derived from CSV inputs
-
-Leave subjective evaluation (writing quality, tone) to human review.
-
-## Iteration and improvements
-
-- After the user reviews the first draft, capture their edits as explicit
-	instructions (e.g., "shorten the executive summary", "move Figure 2 to
-	Results") and apply them in a new iteration.
-- If feedback repeats across cases (e.g., captions are too terse), update
-	the template guidance and consider adding a small `scripts/summarize.py`
-	helper to create better figure captions automatically.
-
-## Description optimization and packaging
-
-Offer to generate trigger eval queries (20 queries) to tune the description
-so the skill triggers reliably for report tasks. When finalized, package the
-skill directory as a `.skill` file using the project's packaging script.
-
-## Example quick reply when invoked
-
-"I can produce a LaTeX report and compiled PDF from your inputs. Please
-provide the folder with notes, data, images, and any preferred title/author
-information; if you want specific sections or a target length, tell me now
-(otherwise I'll produce a standard scientific/technical report). Do you want
-me to compile the PDF or only produce the `.tex` source?"
-
----
-
-If you want, I will now: (1) create `evals/evals.json` with the 3 test cases
-above, and (2) write minimal helper scripts in `scripts/` to prepare and
-compile the report. Which should I do next?
+Palettes: default, nord, gruv, material, forest, cosmic, pine, az, chocolate, minimal, nb
+(add a palette later: copy `cpgekit/colors/<name>colors.tex` into report/). Fonts: lmodern,
+palatino, times, libertine, charter, sans; any system font with `mainfont=` under xelatex/lualatex.
+`dark`/`screen` only for on-screen reading. User-specific tweaks (`\titleformat`, `\fancyhead`,
+`\geometry`) go after `\usepackage{cpgereport}`.

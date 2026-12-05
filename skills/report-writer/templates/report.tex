@@ -1,0 +1,53 @@
+% !TEX program = pdflatex
+% ^ build_report.py honours this line; set xelatex/lualatex if the user needs system fonts.
+% Every value below is a placeholder: replace with the user's data, delete unused keys.
+\documentclass[11pt,a4paper,oneside]{report}
+\usepackage[
+  palette=default,   % default nord gruv material forest cosmic pine az chocolate minimal nb
+  lang=english,      % any babel language (french, spanish, ...)
+  font=lmodern,      % lmodern palatino times libertine charter sans
+  cover=classic,     % classic | modern
+]{cpgereport}
+% Extra packages the report needs go here (after cpgereport is fine).
+
+\reportsetup{
+  title        = {Project Title},
+  subtitle     = {Optional subtitle},
+  type         = {Final Year Project Report},
+  institution  = {University Name},
+  department   = {Department of Computer Science},
+  program      = {Master of Engineering},
+  authors      = {First Author, Second Author},
+  supervisors  = {Pr. Supervisor One, Dr. Supervisor Two},
+  % jury       = {Pr. Jury One, Pr. Jury Two},
+  year         = {2025--2026},
+  % date       = {June 2026},
+  logos        = {logos/logo1.png, logos/logo2.png},
+  logoheight   = 2cm,
+  % background = {figures/cover-bg.png},
+  shorttitle   = {Project Title},
+  keywords     = {keyword one, keyword two},
+  % primary    = {1F4E79}, secondary = {C55A11},  % brand colors override the palette
+}
+
+\begin{document}
+\makecover
+
+\reportfrontmatter
+\input{chapters/00-acknowledgements}
+\input{chapters/00-abstract}
+\tableofcontents
+\listoffigures   % delete if no figures
+\listoftables    % delete if no tables
+
+\reportmainmatter
+\input{chapters/01-introduction}
+% \input{chapters/02-<topic>}  one file per chapter, in the order the user approved
+\input{chapters/99-conclusion}
+
+\appendix
+% \input{chapters/A-appendix}
+
+% \bibliographystyle{plain}   % uncomment when references.bib exists
+% \bibliography{references}
+\end{document}
